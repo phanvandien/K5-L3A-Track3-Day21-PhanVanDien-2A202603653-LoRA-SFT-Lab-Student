@@ -156,8 +156,22 @@ def train(cfg: Config) -> dict:
         report_to=[], seed=cfg.seed, bf16=dev.precision == "bf16", fp16=dev.precision == "fp16",
         use_cpu=dev.device == "cpu", remove_unused_columns=False, dataloader_pin_memory=False,
     )
-    trainer = Trainer(model=model, args=args, train_dataset=ds, data_collator=Collator(tok.pad_token_id),
-                      callbacks=[Log()])
+    class LeanLogitsTrainer(Trainer):
+        """Same loss, less VRAM: project onto the 152k vocab only where the next token carries loss (~3%).
+
+        Full logits for a 1.4k-token row are ~0.9 GB (fp32 in the loss), enough to OOM a 6 GB GPU. Positions whose
+        next token is IGNORE contribute nothing to the loss, so dropping them changes no gradient.
+        """
+
+        def compute_loss(self, model, inputs, *a, **kw):
+            tgt = inputs["labels"][:, 1:]                                # label of position p is the token at p+1
+            keep = (tgt != IGNORE).any(0).nonzero().squeeze(-1)          # union over the batch; IGNORE rows still drop out
+            y = tgt[:, keep].contiguous()
+            inputs = dict(inputs, labels=y, shift_labels=y, logits_to_keep=keep)   # shift_labels: already aligned
+            return super().compute_loss(model, inputs, *a, **kw)
+
+    trainer = LeanLogitsTrainer(model=model, args=args, train_dataset=ds, data_collator=Collator(tok.pad_token_id),
+                                callbacks=[Log()])
     t0 = time.time()
     trainer.train()
     wall = time.time() - t0

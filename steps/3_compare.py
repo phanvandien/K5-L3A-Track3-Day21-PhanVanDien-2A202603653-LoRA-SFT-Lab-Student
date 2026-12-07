@@ -44,6 +44,7 @@ ap.add_argument("--scorer", default="exact", help="free track: default scorer fo
 ap.add_argument("--threshold", type=float, help="free track: score ≥ threshold counts as PASS (default 1, chrf 0.5)")
 ap.add_argument("--shots", type=int, default=4, help="free track: few-shot examples for the base")
 ap.add_argument("--max-new", type=int, default=256)
+ap.add_argument("--resume", action="store_true", help="reuse results/<run>.json already on disk (e.g. after an interrupted run)")
 ap.add_argument("--regress", default="logix-sql", help='free track: "logix-sql" | a second benchmark | "none"')
 a = ap.parse_args()
 if a.bench:
@@ -55,13 +56,25 @@ other = "sql" if a.trained == "tool" else "tool"
 dev = [t for t in data.load_tasks() if t["split"] == "dev"]
 pick = lambda c: [t for t in dev if t["contract"] == c][: a.limit] if a.limit else [t for t in dev if t["contract"] == c]
 
+def cached(name):
+    f = ROOT / "results" / f"{name}.json"
+    if a.resume and f.exists():
+        print(f"resume: reusing {f.name}")
+        return json.loads(f.read_text(encoding="utf-8"))
+    return None
+
+
 runs = []
-base = HFBackend()
-for mode in ["zero", "few"] + (["many"] if a.many else []):
-    runs.append(("base", a.trained, mode, base))
-runs.append(("base", other, "few", base))
+base_specs = [(a.trained, m) for m in ["zero", "few"] + (["many"] if a.many else [])] + [(other, "few")]
+need_base = any(cached(f"base-{c}-{m}") is None for c, m in base_specs) if a.resume else True
+base = HFBackend() if need_base else None
+for c, mode in base_specs:
+    runs.append(("base", c, mode, base))
 results = []
 for who, c, mode, be in runs:
+    if (r := cached(f"{who}-{c}-{mode}")) is not None:
+        results.append(r)
+        continue
     banner(f"{who} · {c} · {mode}")
     r = evaluate.run(be, pick(c), c, mode=mode, k=a.k, temperature=a.temperature, batch_size=a.batch, label="live")
     r["name"] = f"{who}-{c}-{mode}"
@@ -79,8 +92,12 @@ try:
 except ImportError:
     pass
 
-adapted = HFBackend(adapter=str(ROOT / a.adapter))
+adapted = None
 for c, mode in ((a.trained, "zero"), (other, "few")):
+    if (r := cached(f"adapted-{c}-{mode}")) is not None and r.get("adapter") == a.adapter:
+        results.append(r)
+        continue
+    adapted = adapted or HFBackend(adapter=str(ROOT / a.adapter))
     banner(f"adapted · {c} · {mode}")
     r = evaluate.run(adapted, pick(c), c, mode=mode, k=a.k, temperature=a.temperature, batch_size=a.batch, label=a.label)
     r["name"] = f"adapted-{c}-{mode}"

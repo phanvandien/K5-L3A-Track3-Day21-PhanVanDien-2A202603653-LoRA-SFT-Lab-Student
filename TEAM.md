@@ -1,12 +1,11 @@
 # LAB 21 · Nhóm
 
-Tên nhóm: [điền] · Lớp: [L3A / L3B] · Repo: [điền tên repo theo SUBMISSION.md]
+Lớp: L3A  · Repo: https://github.com/phanvandien/K5-L3A-Track3-Day21-PhanVanDien-2A202603653-LoRA-SFT-Lab-Student
 
 | STT | Họ và tên | MSSV | Vai trò | Đã nộp link LMS |
 |---|---|---|---|---|
-| 1 | [điền] (trưởng nhóm) | [điền] | [điền] | [có / chưa] |
-| 2 | [điền] | [điền] | [điền] | [có / chưa] |
-| 3 | [điền] | [điền] | [điền] | [có / chưa] |
+| 1 | Phan Văn Diện | 2A202603653 | Làm tất cả cp | có |
+
 
 Nhóm 1 người chỉ cần điền dòng 1. Xoá các dòng không dùng.
 
@@ -22,6 +21,6 @@ Mỗi thành viên có một mục, đặt tên theo mẫu `## HoVaTen-MSSV` (kh
 
 ## HoVaTen-MSSV
 
-- Checkpoint đã làm: [điền]
+- Checkpoint đã làm: cp1,cp2,cp3,cp4
 - Đã làm gì: [viết 2–3 câu]
-- Đóng góp: [số]%
+- Đóng góp: 100%
